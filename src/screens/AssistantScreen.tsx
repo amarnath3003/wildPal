@@ -164,7 +164,12 @@ export function AssistantScreen() {
               {agent.mission.events.length > 0 ? (
                 agent.mission.events.map((event, i) => <TimelineRow key={i} event={event} />)
               ) : (
-                <Body style={styles.emptyText}>No active mission yet. Start one below.</Body>
+                <View>
+                  <Body style={styles.emptyText}>
+                    No active mission yet. Describe a situation and the on-device agent will sense, plan, and act.
+                  </Body>
+                  <Text style={styles.hintText}>Try: “storm is coming and it's getting dark, get me ready”</Text>
+                </View>
               )}
               {agent.mission.phase === 'deciding' ? <ThoughtRow text={agent.liveThought} /> : null}
             </>
@@ -185,6 +190,13 @@ export function AssistantScreen() {
               <View style={styles.inlineActions}>
                 <Button title="RESUME" onPress={() => void agent.resume()} style={styles.flex1} />
                 <Button title="ABORT" kind="ghost" onPress={() => void agent.abort()} style={styles.flex1} />
+              </View>
+            ) : null}
+            {agent.mission.phase === 'finished' ||
+            agent.mission.phase === 'aborted' ||
+            agent.mission.phase === 'error' ? (
+              <View style={styles.inlineActions}>
+                <Button title="NEW MISSION" onPress={() => agent.clear()} style={styles.flex1} />
               </View>
             ) : null}
           </Card>
@@ -369,6 +381,13 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: theme.colors.textDim,
+  },
+  hintText: {
+    color: theme.colors.accent,
+    fontSize: 13,
+    fontStyle: 'italic',
+    marginTop: theme.spacing(2),
+    lineHeight: 19,
   },
   inlineActions: {
     flexDirection: 'row',

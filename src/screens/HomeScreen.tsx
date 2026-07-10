@@ -18,11 +18,14 @@ export function HomeScreen() {
   const recommended = recommendedModel();
   const [apiKey, setApiKey] = useState('');
   const [keySaved, setKeySaved] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
 
   useEffect(() => {
-    void getGeminiApiKey().then(key => {
-      if (key) setKeySaved(true);
-    });
+    void getGeminiApiKey()
+      .then(key => {
+        if (key) setKeySaved(true);
+      })
+      .catch(err => setKeyError((err as Error).message));
   }, []);
 
   const targetState = manager.states[recommended.id]?.status ?? 'none';
@@ -185,10 +188,14 @@ export function HomeScreen() {
         <Label>Live Session Access</Label>
         <Title style={styles.sectionTitle}>Gemini key</Title>
         {keySaved && !apiKey ? <Body style={{ color: theme.colors.accent }}>Configured and ready.</Body> : null}
+        {keyError ? <Body style={{ color: theme.colors.red }}>Could not save: {keyError}</Body> : null}
         <TextInput
           style={styles.input}
           value={apiKey}
-          onChangeText={setApiKey}
+          onChangeText={text => {
+            setApiKey(text);
+            if (keyError) setKeyError(null);
+          }}
           placeholder="Paste API key"
           placeholderTextColor={theme.colors.textMute}
           secureTextEntry
@@ -198,10 +205,13 @@ export function HomeScreen() {
           title="SAVE KEY"
           disabled={!apiKey.trim()}
           onPress={() => {
-            void setGeminiApiKey(apiKey).then(() => {
-              setApiKey('');
-              setKeySaved(true);
-            });
+            void setGeminiApiKey(apiKey)
+              .then(() => {
+                setApiKey('');
+                setKeySaved(true);
+                setKeyError(null);
+              })
+              .catch(err => setKeyError((err as Error).message || 'Unknown error'));
           }}
         />
       </Card>

@@ -1,21 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { FIRST_AID, searchFirstAid } from '../data/firstaid';
+import { GUIDES, type Guide } from '../data/library';
 import { appStore, useAppState } from '../state/appStore';
 import { Body, Card, Divider, Label, Title } from '../components/ui';
 import { theme } from '../theme';
 
-const CATEGORIES = ['FIRST AID', 'SHELTER', 'WATER', 'FIRE', 'NAVIGATION', 'ANIMALS'];
+const CATEGORIES = ['FIRST AID', 'FIRE', 'SHELTER', 'WATER', 'NAVIGATION', 'SIGNALING'];
 
 export function LibraryScreen() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('FIRST AID');
+  const [openGuide, setOpenGuide] = useState<string | null>('fire');
   const app = useAppState();
 
+  const searching = query.trim().length > 0;
   const hits = useMemo(() => {
-    if (query.trim()) return searchFirstAid(query, 5);
+    if (searching) return searchFirstAid(query, 5);
     return FIRST_AID.slice(0, 4);
-  }, [query]);
+  }, [query, searching]);
+  const guides = useMemo(() => GUIDES.filter(g => g.category === category), [category]);
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.inner}>
@@ -53,28 +57,37 @@ export function LibraryScreen() {
         })}
       </ScrollView>
 
-      {category === 'FIRST AID' ? (
-        hits.map(entry => (
-          <Card key={entry.id}>
-            <Label>First aid card</Label>
-            <Title style={styles.sectionTitle}>{entry.title}</Title>
-            <Divider />
-            {entry.steps.map((step, i) => (
-              <Body key={i} style={styles.stepText}>
-                {i + 1}. {step}
+      {searching || category === 'FIRST AID'
+        ? hits.length > 0
+          ? hits.map(entry => (
+              <Card key={entry.id}>
+                <Label>First aid card</Label>
+                <Title style={styles.sectionTitle}>{entry.title}</Title>
+                <Divider />
+                {entry.steps.map((step, i) => (
+                  <Body key={i} style={styles.stepText}>
+                    {i + 1}. {step}
+                  </Body>
+                ))}
+                <Text style={styles.redFlagText}>Red flags: {entry.redFlags.join(' / ')}</Text>
+              </Card>
+            ))
+          : (
+            <Card>
+              <Label>No match</Label>
+              <Body style={styles.placeholderCopy}>
+                Nothing matched "{query.trim()}". Try plainer words like burn, snake, cold, or bleeding.
               </Body>
-            ))}
-            <Text style={styles.redFlagText}>Red flags: {entry.redFlags.join(' / ')}</Text>
-          </Card>
-        ))
-      ) : (
-        <Card>
-          <Label>{category}</Label>
-          <Body style={styles.placeholderCopy}>
-            This category shell is in place. The current seeded offline data is first-aid focused, and the layout is ready for additional survival content.
-          </Body>
-        </Card>
-      )}
+            </Card>
+          )
+        : guides.map(guide => (
+            <GuideCard
+              key={guide.id}
+              guide={guide}
+              open={openGuide === guide.id}
+              onToggle={() => setOpenGuide(prev => (prev === guide.id ? null : guide.id))}
+            />
+          ))}
 
       {Object.entries(app.checklists).map(([name, items]) => (
         <Card key={name}>
@@ -112,8 +125,68 @@ export function LibraryScreen() {
   );
 }
 
+function GuideCard(props: { guide: Guide; open: boolean; onToggle: () => void }) {
+  const { guide, open } = props;
+  return (
+    <Card>
+      <Pressable onPress={props.onToggle} style={styles.guideHead}>
+        <View style={styles.flex1}>
+          <Label>Field guide</Label>
+          <Title style={styles.sectionTitle}>{guide.title}</Title>
+        </View>
+        <Text style={styles.chevron}>{open ? '–' : '+'}</Text>
+      </Pressable>
+      {open ? (
+        <>
+          <Divider />
+          {guide.sections.map((section, i) => (
+            <View key={i} style={i > 0 ? styles.guideSection : undefined}>
+              <Text style={styles.guideHeading}>{section.heading}</Text>
+              <Body style={styles.guideText}>{section.text}</Body>
+            </View>
+          ))}
+        </>
+      ) : (
+        <Body style={styles.guideSummary}>{guide.summary}</Body>
+      )}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bg },
+  flex1: { flex: 1 },
+  guideHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(3),
+  },
+  chevron: {
+    color: theme.colors.accent,
+    fontSize: 24,
+    fontWeight: '900',
+    width: 24,
+    textAlign: 'center',
+  },
+  guideSummary: {
+    color: theme.colors.textDim,
+    marginTop: theme.spacing(2),
+  },
+  guideSection: {
+    marginTop: theme.spacing(3),
+  },
+  guideHeading: {
+    color: theme.colors.accent,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: theme.spacing(1.5),
+  },
+  guideText: {
+    color: theme.colors.textDim,
+    lineHeight: 21,
+  },
   inner: { padding: theme.spacing(4), paddingBottom: theme.spacing(8) },
   hero: {
     backgroundColor: theme.colors.surface,

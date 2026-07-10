@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +13,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LIVE_FRAME_INTERVAL_MS, LIVE_FRAME_QUALITY } from '../config';
 import { useAgent } from '../hooks/useAgent';
 import { useConnectivity } from '../hooks/useEnvironment';
-import { useLive } from '../hooks/useLive';
+import { useLive, type LiveMode } from '../hooks/useLive';
 import { Badge, Body, Button, Card, Divider, Label, Title } from '../components/ui';
 import { ThoughtRow, TimelineRow } from '../components/Timeline';
 import { theme } from '../theme';
@@ -23,15 +24,18 @@ export function AssistantScreen() {
   const live = useLive();
   const [missionText, setMissionText] = useState('');
   const [replyText, setReplyText] = useState('');
+  const [liveMode, setLiveMode] = useState<LiveMode>('assist');
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   const liveActive = live.state === 'live' || live.state === 'connecting';
+  const showCamera = liveActive && live.mode === 'assist';
   const phase = agent.mission.phase.toUpperCase();
 
   useEffect(() => {
-    if (live.state !== 'live') return;
+    // Camera frames only feed the assist model; translate is voice-only.
+    if (live.state !== 'live' || live.mode !== 'assist') return;
     const timer = setInterval(async () => {
       try {
         const photo = await cameraRef.current?.takePictureAsync({
@@ -44,18 +48,24 @@ export function AssistantScreen() {
       } catch {}
     }, LIVE_FRAME_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [live.state, live]);
+  }, [live.state, live.mode, live]);
 
   useEffect(() => {
     scrollRef.current?.scrollToEnd({ animated: true });
   }, [agent.mission.events.length, agent.liveThought, live.transcript.length]);
 
-  const startLive = async () => {
-    if (!permission?.granted) {
+  const startLive = async (mode: LiveMode) => {
+    if (mode === 'assist' && !permission?.granted) {
       const result = await requestPermission();
       if (!result.granted) return;
     }
-    await live.start();
+    setLiveMode(mode);
+    await live.start(mode);
+  };
+
+  const selectMode = (mode: LiveMode) => {
+    setLiveMode(mode);
+    if (liveActive) void startLive(mode); // reconnect the live session in the new mode
   };
 
   const startMission = async () => {
@@ -90,6 +100,9 @@ export function AssistantScreen() {
           </Body>
           <View style={styles.badgeRow}>
             <Badge text={online ? (liveActive ? 'LIVE SESSION' : 'ONLINE') : 'OFFLINE'} color={online ? theme.colors.blue : theme.colors.accentStrong} />
+            {liveActive && live.mode === 'translate' ? (
+              <Badge text="TRANSLATE" color={theme.colors.amber} />
+            ) : null}
             <Badge text={`PHASE ${phase}`} color={theme.colors.accent} />
             <Badge
               text={
@@ -111,7 +124,7 @@ export function AssistantScreen() {
           {live.detail ? <Text style={styles.detailText}>{live.detail}</Text> : null}
         </Card>
 
-        {liveActive ? (
+        {showCamera ? (
           <Card style={styles.cameraCard}>
             <Label>Live Visual Feed</Label>
             {permission?.granted ? (
@@ -131,6 +144,16 @@ export function AssistantScreen() {
                 </Text>
               </View>
             )}
+          </Card>
+        ) : null}
+
+        {liveActive && live.mode === 'translate' ? (
+          <Card style={styles.cameraCard}>
+            <Label>Live Translate</Label>
+            <Title style={styles.sectionTitle}>Two-way voice interpreter</Title>
+            <Body style={styles.heroCopy}>
+              Speak English or the other language — WildPal interprets both directions out loud. No camera feed in this mode.
+            </Body>
           </Card>
         ) : null}
 
@@ -232,8 +255,14 @@ export function AssistantScreen() {
       </ScrollView>
 
       <View style={styles.controls}>
+        {online ? (
+          <View style={styles.modeRow}>
+            <ModeChip label="ASSIST" active={liveMode === 'assist'} onPress={() => selectMode('assist')} />
+            <ModeChip label="TRANSLATE" active={liveMode === 'translate'} onPress={() => selectMode('translate')} />
+          </View>
+        ) : null}
         {online && !liveActive ? (
-          <Button title="GO LIVE" onPress={() => void startLive()} />
+          <Button title="GO LIVE" onPress={() => void startLive(liveMode)} />
         ) : null}
         {liveActive ? <Button title="END LIVE" kind="danger" onPress={live.stop} /> : null}
         {!liveActive ? (
@@ -257,6 +286,19 @@ export function AssistantScreen() {
         ) : null}
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+function ModeChip(props: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={props.onPress}
+      style={[styles.modeChip, props.active ? styles.modeChipActive : null]}
+    >
+      <Text style={[styles.modeChipText, props.active ? styles.modeChipTextActive : null]}>
+        {props.label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -408,6 +450,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing(2),
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: theme.spacing(2),
+  },
+  modeChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: theme.spacing(2),
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSoft,
+    backgroundColor: theme.colors.surface,
+  },
+  modeChipActive: {
+    backgroundColor: theme.colors.accent,
+    borderColor: `${theme.colors.accent}55`,
+  },
+  modeChipText: {
+    color: theme.colors.textDim,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  modeChipTextActive: {
+    color: theme.colors.bgAlt,
   },
   input: {
     backgroundColor: theme.colors.surface,

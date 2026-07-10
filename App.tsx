@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { ledger } from './src/agent/ledger';
+import { isDemoMode, setDemoMode } from './src/agent/service';
 import { TelemetryStrip } from './src/components/TelemetryStrip';
 import { useEnvironment } from './src/hooks/useEnvironment';
 import { environment } from './src/sensors/environment';
@@ -27,7 +28,14 @@ const EDGE_TABS: Array<{ id: Exclude<Tab, 'assistant'>; label: string }> = [
 export default function App() {
   const [tab, setTab] = useState<Tab>('assistant');
   const [booted, setBooted] = useState(false);
+  const [demo, setDemo] = useState(false);
   const env = useEnvironment();
+
+  const toggleDemo = () => {
+    const next = !isDemoMode();
+    setDemoMode(next);
+    setDemo(next);
+  };
 
   useEffect(() => {
     void (async () => {
@@ -46,7 +54,9 @@ export default function App() {
 
         <View style={styles.topBar}>
           <View>
-            <Text style={styles.brandKicker}>WILDERNESS AI SYSTEM</Text>
+            <Text style={styles.brandKicker}>
+              WILDERNESS AI SYSTEM{demo ? ' · DEMO MODE' : ''}
+            </Text>
             <Text style={styles.brand}>WildPal</Text>
           </View>
           <View style={styles.topStatus}>
@@ -106,9 +116,12 @@ export default function App() {
 
           <Pressable
             onPress={() => setTab('assistant')}
+            onLongPress={toggleDemo}
+            delayLongPress={1200}
             style={({ pressed }) => [
               styles.centerTab,
               tab === 'assistant' ? styles.centerTabActive : null,
+              demo ? styles.centerTabDemo : null,
               pressed ? { opacity: 0.9, transform: [{ scale: 0.98 }] } : null,
             ]}
           >
@@ -116,7 +129,7 @@ export default function App() {
               WP
             </Text>
             <Text style={[styles.centerTabLabel, tab === 'assistant' ? styles.centerTabLabelActive : null]}>
-              ASSIST
+              {demo ? 'DEMO' : 'ASSIST'}
             </Text>
           </Pressable>
 
@@ -271,6 +284,9 @@ const styles = StyleSheet.create({
   },
   centerTabActive: {
     backgroundColor: theme.colors.accent,
+  },
+  centerTabDemo: {
+    borderColor: theme.colors.amber,
   },
   centerTabTitle: {
     color: theme.colors.accent,

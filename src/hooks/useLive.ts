@@ -1,19 +1,23 @@
 // React glue for the Live session: lifecycle, mic wiring, sensor context in
 // the system instruction, and the Live→Gemma ledger handoff on disconnect.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GEMINI_LIVE_MODEL, getGeminiApiKey } from '../config';
+import { GEMINI_LIVE_MODEL, GEMINI_LIVE_TRANSLATE_MODEL, getGeminiApiKey } from '../config';
 import { ledger } from '../agent/ledger';
 import { formatEnv } from '../agent/promptBuilder';
 import { environment } from '../sensors/environment';
 import { audioIn } from '../live/audioIn';
 import { LiveSession, type LiveState, type TranscriptLine } from '../live/LiveSession';
 
+/** Assist = camera+voice companion; Translate = two-way voice interpreter. */
+export type LiveMode = 'assist' | 'translate';
+
 export interface UseLive {
   state: LiveState;
   detail: string | null;
   transcript: TranscriptLine[];
   speaking: boolean;
-  start: () => Promise<void>;
+  mode: LiveMode;
+  start: (mode?: LiveMode) => Promise<void>;
   stop: () => void;
   sendFrame: (base64Jpeg: string) => void;
   sendText: (text: string) => void;
@@ -34,11 +38,24 @@ function buildSystemInstruction(envText: string): string {
   ].join('\n');
 }
 
+function buildTranslateInstruction(): string {
+  return [
+    'You are WildPal Translate, a two-way live voice interpreter for someone in',
+    'the wilderness who needs to communicate with a local or a rescuer.',
+    'Interpret between English and the other spoken language you hear. When you',
+    'hear English, immediately speak the meaning in the other language; when you',
+    'hear the other language, speak it back in English. Translate faithfully and',
+    'concisely and do not add commentary of your own. Be especially careful with',
+    'safety-critical words: help, injured, water, danger, lost, hospital.',
+  ].join('\n');
+}
+
 export function useLive(): UseLive {
   const [state, setState] = useState<LiveState>('idle');
   const [detail, setDetail] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const [speaking, setSpeaking] = useState(false);
+  const [mode, setMode] = useState<LiveMode>('assist');
   const sessionRef = useRef<LiveSession | null>(null);
 
   const handoffToLedger = useCallback((lines: TranscriptLine[]) => {
@@ -62,7 +79,7 @@ export function useLive(): UseLive {
     setSpeaking(false);
   }, [handoffToLedger]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (nextMode: LiveMode = 'assist') => {
     const apiKey = await getGeminiApiKey();
     if (!apiKey) {
       setState('error');
@@ -70,6 +87,7 @@ export function useLive(): UseLive {
       return;
     }
     stop();
+    setMode(nextMode);
     const session = new LiveSession({
       onState: (next, info) => {
         setState(next);
@@ -90,8 +108,9 @@ export function useLive(): UseLive {
     const env = await environment.snapshot();
     session.connect({
       apiKey,
-      model: GEMINI_LIVE_MODEL,
-      systemInstruction: buildSystemInstruction(formatEnv(env)),
+      model: nextMode === 'translate' ? GEMINI_LIVE_TRANSLATE_MODEL : GEMINI_LIVE_MODEL,
+      systemInstruction:
+        nextMode === 'translate' ? buildTranslateInstruction() : buildSystemInstruction(formatEnv(env)),
     });
   }, [stop]);
 
@@ -117,5 +136,5 @@ export function useLive(): UseLive {
     };
   }, [stop]);
 
-  return { state, detail, transcript, speaking, start, stop, sendFrame, sendText };
+  return { state, detail, transcript, speaking, mode, start, stop, sendFrame, sendText };
 }

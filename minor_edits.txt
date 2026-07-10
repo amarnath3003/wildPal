@@ -1,3 +1,4 @@
 <!-- start of minor edits -->
 Minor edit 1
 Minor edit 2
+Minor edit 3

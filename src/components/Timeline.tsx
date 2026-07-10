@@ -2,6 +2,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { LedgerEvent } from '../agent/types';
+import { MarkdownText } from './Markdown';
 import { theme } from '../theme';
 
 function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string; note?: string } {
@@ -64,7 +65,7 @@ export function TimelineRow(props: { event: LedgerEvent }) {
           <Text style={[styles.tag, { color: meta.color }]}>{meta.tag}</Text>
           {meta.note ? <Text style={styles.note}>{meta.note}</Text> : null}
         </View>
-        <Text style={styles.text}>{meta.text}</Text>
+        <MarkdownText style={styles.text}>{meta.text}</MarkdownText>
       </View>
     </View>
   );

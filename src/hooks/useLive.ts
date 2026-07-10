@@ -1,6 +1,7 @@
 // React glue for the Live session: lifecycle, mic wiring, sensor context in
 // the system instruction, and the Live→Gemma ledger handoff on disconnect.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera } from 'expo-camera';
 import { GEMINI_LIVE_MODEL, GEMINI_LIVE_TRANSLATE_MODEL, getGeminiApiKey } from '../config';
 import { ledger } from '../agent/ledger';
 import { formatEnv } from '../agent/promptBuilder';
@@ -86,32 +87,43 @@ export function useLive(): UseLive {
       setDetail('No Gemini API key. Set it on the Home tab.');
       return;
     }
+    const mic = await Camera.requestMicrophonePermissionsAsync();
+    if (!mic.granted) {
+      setState('error');
+      setDetail('Microphone permission is required for the live session.');
+      return;
+    }
     stop();
     setMode(nextMode);
-    const session = new LiveSession({
-      onState: (next, info) => {
-        setState(next);
-        setDetail(info ?? null);
-        if (next === 'live') {
-          audioIn.start(chunk => session.sendAudioChunk(chunk));
-        }
-        if (next === 'closed' || next === 'error') {
-          audioIn.stop();
-          setSpeaking(false);
-        }
-      },
-      onTranscript: setTranscript,
-      onSpeaking: setSpeaking,
-    });
-    sessionRef.current = session;
-    setTranscript([]);
-    const env = await environment.snapshot();
-    session.connect({
-      apiKey,
-      model: nextMode === 'translate' ? GEMINI_LIVE_TRANSLATE_MODEL : GEMINI_LIVE_MODEL,
-      systemInstruction:
-        nextMode === 'translate' ? buildTranslateInstruction() : buildSystemInstruction(formatEnv(env)),
-    });
+    try {
+      const session = new LiveSession({
+        onState: (next, info) => {
+          setState(next);
+          setDetail(info ?? null);
+          if (next === 'live') {
+            audioIn.start(chunk => session.sendAudioChunk(chunk));
+          }
+          if (next === 'closed' || next === 'error') {
+            audioIn.stop();
+            setSpeaking(false);
+          }
+        },
+        onTranscript: setTranscript,
+        onSpeaking: setSpeaking,
+      });
+      sessionRef.current = session;
+      setTranscript([]);
+      const env = await environment.snapshot();
+      session.connect({
+        apiKey,
+        model: nextMode === 'translate' ? GEMINI_LIVE_TRANSLATE_MODEL : GEMINI_LIVE_MODEL,
+        systemInstruction:
+          nextMode === 'translate' ? buildTranslateInstruction() : buildSystemInstruction(formatEnv(env)),
+      });
+    } catch (err) {
+      setState('error');
+      setDetail((err as Error).message || 'Could not start the live session.');
+    }
   }, [stop]);
 
   const sendFrame = useCallback((base64Jpeg: string) => {

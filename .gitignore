@@ -4,5 +4,8 @@ dist/
 ios/
 android/
 *.log
+*.apk
+*.idsig
+*.keystore
 .DS_Store
 .env

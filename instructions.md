@@ -13,8 +13,9 @@ Read `hackathon-plan.md` first for the product vision.
    - If a task seems to require changing them, STOP and flag it instead.
 2. **After every task:** run `npm run typecheck` — it must stay clean.
 3. **New tools** for the agent: add to `src/agent/tools/registry.ts` following the existing `ToolSpec` pattern. Keep **flat args** (string/number/boolean/string[]), keep the total tool count ≤ 12, one-line descriptions (they go into the model prompt — every word costs tokens).
-4. **Styling:** use `src/theme.ts` tokens and the primitives in `src/components/ui.tsx` (Card, Label, Body, Mono, Button, Badge). Dark tactical aesthetic — reference screenshots/design: `../owai_demo/apex-survival/src/` (it's a web app; port the look, not the code).
+4. **Styling:** use `src/theme.ts` tokens and the primitives in `src/components/ui.tsx` (Card, Label, Body, Mono, Button, Badge). Keep a dark tactical aesthetic and port the look, not the code.
 5. JS-only changes need no new native build for the dev client. Only adding a native dependency does (avoid adding any).
+6. **Commit after each completed phase:** `git add -A && git commit -m "phase N: <summary>"`.
 
 ## Verified build workflow (when a rebuild is needed)
 
@@ -31,7 +32,7 @@ For hot-reload dev on a USB phone: `npx expo run:android`.
 ## Phase 1 — Data expansion (pure content, no logic)
 
 **1a. First aid:** expand `src/data/firstaid.ts` to ~30 entries using
-`../owai_demo/apex-survival/src/data/libraryContent.ts` as source material.
+reliable survival and first-aid source material.
 Keep the exact `FirstAidEntry` shape. Every entry needs good `keywords` (that's
 what search matches on) and honest `redFlags`. Cover at minimum: fractures,
 choking, heat stroke, frostbite, blisters, ticks/insect stings, allergic
@@ -51,8 +52,7 @@ to `src/screens/LibraryScreen.tsx` that renders them (collapsible cards).
 
 **2a. HomeScreen** → tactical dashboard: big telemetry tiles (GPS/altitude,
 heading compass rose, pressure + trend arrow, battery, daylight countdown ring
-or bar, network status), model cards below, API-key card last. Look at
-apex-survival's HomeScreen/TelemetryStrip for the aesthetic.
+or bar, network status), model cards below, API-key card last.
 
 **2b. EmergencyScreen:** contact add/edit/delete UI (persist via
 `appStore.setContacts`), a "signal mirror" card (white screen + instructions),
@@ -88,7 +88,24 @@ backend in `src/agent/service.ts` for `FakeBackend(DEMO_REPLIES)` from
 `src/agent/testing.ts` — used to rehearse the UI without the model. Keep the
 real backend as default.
 
-## Phase 4 — Submission collateral
+## Phase 4 — On-device test pass (human runs, you fix ONLY what breaks)
+
+Ask the human to run each on the phone and report exact errors:
+1. Install APK → Home tab → download the recommended model on Wi-Fi.
+2. Mission "storm is coming and it's getting dark, get me ready" → loop finishes ≤12 steps,
+   checklist + waypoint + journal created.
+3. Force-kill the app mid-mission → relaunch → RESUME MISSION continues from the ledger.
+4. Approve gate: deny the emergency-SMS request → agent adapts and finishes.
+5. Live session (Wi-Fi + API key): voice replies audible, transcript fills, "what is this?"
+   with camera works, talking over WildPal interrupts it (barge-in).
+6. Airplane mode during a Live session → banner "Signal lost — switching to the on-device
+   brain" → mission continues offline.
+
+⚠ If Live audio fails, the suspects are `react-native-live-audio-stream` (mic) or
+`react-native-audio-api` (playback) on RN's new architecture. Do NOT guess-fix native
+audio issues — collect the exact error/logcat output and hand it to a heavy-model session.
+
+## Phase 5 — Submission collateral
 
 - `README.md`: pitch, architecture diagram (copy from hackathon-plan.md §2),
   track-bar mapping table (§3), setup steps (API key, Maps key, model download),

@@ -88,8 +88,9 @@ class LlamaEngine {
     this.visionReady = false;
 
     // Vision is best-effort: only if the projector has been downloaded and
-    // the device survived loading the base weights.
-    if (isMmprojDownloaded()) {
+    // the device survived loading the base weights. The mmproj is E2B's —
+    // never attach it to E4B weights.
+    if (model.id.includes('e2b') && isMmprojDownloaded()) {
       try {
         const ok = await context.initMultimodal({ path: mmprojPath(), use_gpu: false });
         this.visionReady = !!ok;

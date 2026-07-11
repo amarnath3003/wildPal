@@ -1,6 +1,4 @@
-// The mission timeline — the "that's a loop, not an arrow" visual. Every
-// ledger event renders as a typed row; recoveries (repair, failed tools) are
-// amber, red flags red, cloud handoffs blue.
+// Tactical mission log cards for the shared ledger.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { LedgerEvent } from '../agent/types';
@@ -16,22 +14,18 @@ function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string
       return { tag: 'SENSE', color: theme.colors.textDim, text: event.text };
     case 'decide':
       return {
-        tag: `ACT → ${event.action.action}`,
-        color: theme.colors.accent,
+        tag: `ACT -> ${event.action.action}`,
+        color: theme.colors.accentStrong,
         text: event.action.thought,
       };
     case 'observation':
       return {
-        tag: event.ok ? 'RESULT' : 'FAILED — REPLANNING',
+        tag: event.ok ? 'RESULT' : 'FAILED / REPLAN',
         color: event.ok ? theme.colors.textDim : theme.colors.amber,
         text: event.text,
       };
     case 'repair':
-      return {
-        tag: `REPAIR #${event.attempt}`,
-        color: theme.colors.amber,
-        text: event.error,
-      };
+      return { tag: `REPAIR #${event.attempt}`, color: theme.colors.amber, text: event.error };
     case 'approval_request':
       return {
         tag: 'NEEDS APPROVAL',
@@ -41,7 +35,7 @@ function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string
     case 'approval_result':
       return {
         tag: event.approved ? 'APPROVED' : 'DENIED',
-        color: event.approved ? theme.colors.accent : theme.colors.amber,
+        color: event.approved ? theme.colors.accentStrong : theme.colors.amber,
         text: event.tool,
       };
     case 'ask_user':
@@ -55,16 +49,19 @@ function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string
         text: event.text,
       };
     case 'finish':
-      return { tag: 'DONE', color: theme.colors.accent, text: event.summary };
+      return { tag: 'DONE', color: theme.colors.accentStrong, text: event.summary };
   }
 }
 
 export function TimelineRow(props: { event: LedgerEvent }) {
   const meta = rowMeta(props.event);
   return (
-    <View style={[styles.row, { borderLeftColor: meta.color }]}>
-      <Text style={[styles.tag, { color: meta.color }]}>{meta.tag}</Text>
-      <Text style={styles.text}>{meta.text}</Text>
+    <View style={styles.outer}>
+      <View style={[styles.dot, { backgroundColor: meta.color }]} />
+      <View style={[styles.row, { borderColor: `${meta.color}35` }]}>
+        <Text style={[styles.tag, { color: meta.color }]}>{meta.tag}</Text>
+        <Text style={styles.text}>{meta.text}</Text>
+      </View>
     </View>
   );
 }
@@ -72,29 +69,51 @@ export function TimelineRow(props: { event: LedgerEvent }) {
 export function ThoughtRow(props: { text: string }) {
   if (!props.text) return null;
   return (
-    <View style={[styles.row, { borderLeftColor: theme.colors.accentDim }]}>
-      <Text style={[styles.tag, { color: theme.colors.accentDim }]}>THINKING…</Text>
-      <Text style={[styles.text, { fontStyle: 'italic' }]}>{props.text}</Text>
+    <View style={styles.outer}>
+      <View style={[styles.dot, { backgroundColor: theme.colors.accentStrong }]} />
+      <View style={[styles.row, { borderColor: `${theme.colors.accentStrong}35` }]}>
+        <Text style={[styles.tag, { color: theme.colors.accentStrong }]}>THINKING...</Text>
+        <Text style={[styles.text, styles.thought]}>{props.text}</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  outer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(2),
+    marginBottom: theme.spacing(2),
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: theme.radius.pill,
+    marginTop: 13,
+  },
   row: {
-    borderLeftWidth: 3,
-    paddingLeft: theme.spacing(2.5),
-    paddingVertical: theme.spacing(1.5),
-    marginBottom: theme.spacing(1),
+    flex: 1,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2.5),
   },
   tag: {
     fontFamily: theme.font.mono,
     fontSize: 10,
-    letterSpacing: 1,
-    marginBottom: 2,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginBottom: 4,
   },
   text: {
     color: theme.colors.text,
     fontSize: theme.font.size.sm,
-    lineHeight: 18,
+    lineHeight: 19,
+  },
+  thought: {
+    color: theme.colors.textDim,
+    fontStyle: 'italic',
   },
 });

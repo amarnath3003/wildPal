@@ -1,6 +1,4 @@
 // Offline first-aid database, searched by search_firstaid via keyword scoring.
-// SEED SET — instructions.md Phase 2 expands this to ~30 entries using
-// owai_demo/apex-survival/src/data/libraryContent.ts as source material.
 // NOTE: redFlags text is scanned by the runtime's hard-coded escalation rules.
 
 export interface FirstAidEntry {

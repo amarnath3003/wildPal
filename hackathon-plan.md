@@ -23,7 +23,7 @@ One surface, two brains, seamless handoff. The handoff of live mission state bet
 - **Sensor-aware context** — GPS, heading (magnetometer), altitude, barometer trend, battery, network state, daylight-remaining (NOAA formula). Injected into BOTH brains (Live session gets it as context; Gemma gets it via `get_environment`).
 - **Maps & navigation** — Google Maps (react-native-maps), waypoint markers the *agent* can set autonomously, straight-line polyline, plus an always-offline compass bearing card (guaranteed navigator when tiles aren't cached).
 - **Emergency** — SOS screen strobe, siren (synthesized, no asset), emergency contacts, pre-filled SMS compose. Agent can *draft* SOS/SMS but a human approval gate always sits in front (deferral boundary for the Gemma track bar).
-- **Offline library** — first-aid, checklists, survival content seeded from `apex-survival`'s data, searchable by the agent via keyword scoring.
+- **Offline library** — first-aid, checklists, survival content seeded locally, searchable by the agent via keyword scoring.
 
 ## 2. Architecture
 
@@ -45,7 +45,7 @@ One surface, two brains, seamless handoff. The handoff of live mission state bet
 ```
 src/
   config.ts              gemini key (EXPO_PUBLIC_GEMINI_API_KEY / paste-in), model ids
-  theme.ts               dark tactical theme (apex-survival aesthetic)
+  theme.ts               dark tactical theme
   llm/                   engine.ts · catalog.ts · manager.ts · modelSelect.ts (RAM→quant)
   agent/                 AgentRuntime.ts (state machine) · promptBuilder.ts (append-only)
                          actionParser.ts (extract JSON, repair, validate) · ledger.ts · types.ts
@@ -58,7 +58,7 @@ src/
                          audioOut.ts (24k PCM playback, react-native-audio-api) · useLive.ts
   hooks/                 useEnvironment · useAgent · useConnectivity
   state/                 appStore.ts — waypoints/checklists/journal/contacts, AsyncStorage
-  data/                  firstaid.ts · checklists.ts · library.ts · seeds.ts (from apex-survival)
+  data/                  firstaid.ts · checklists.ts · library.ts · seeds.ts
   screens/               HomeScreen (telemetry dashboard) · AssistantScreen (both brains)
                          MapScreen · EmergencyScreen · LibraryScreen
   components/            BottomNav · TelemetryStrip · ApprovalCard · TimelineEntry · ...
@@ -116,7 +116,7 @@ App.tsx                  custom tab shell (no nav lib — fewer native deps)
 3. **Port LLM layer** from gemma4-test (engine/catalog/manager) + modelSelect + mmproj-ready catalog entries.
 4. **Agent core** — runtime, prompt builder, parser, ledger. Pure TS, testable with a fake backend.
 5. **Tools + sensors** — registry, sense/act/guarded/meta; useEnvironment (expo-location/sensors/battery).
-6. **Offline data** — firstaid/checklists/library/seeds (adapted from apex-survival).
+6. **Offline data** — firstaid/checklists/library/seeds.
 7. **Screens + shell** — Home, Assistant (timeline + approval cards + resume banner), Map, Emergency, Library.
 8. **Live layer** — LiveSession, audio in/out, camera frames, connectivity watcher, handoff.
 9. **Compile** — `tsc --noEmit`, `expo prebuild`, `gradlew assembleRelease`, install on 5T.
@@ -131,11 +131,11 @@ cd android; .\gradlew assembleRelease    # APK → app/build/outputs/apk/release
 ```
 `reactNativeArchitectures=arm64-v8a` · `n_threads: 4` · Android = CPU.
 
-## 8. Ground truth (measured 2026-07-10, `owai_demo/gemma4-test`)
+## 8. Ground truth (measured 2026-07-10)
 
 Gemma 4 E2B QAT UD-Q2_K_XL (2.19 GB) runs via llama.rn 0.12.5 on OnePlus 5T at **4.7 tok/s**; standalone release APK builds on this PC (first build ~10 min, incremental ~50 s); download→validate→load→generate fully offline; llama.cpp registers `LLM_ARCH_GEMMA4`; E2B vision mmproj exists (986 MB, untested). iOS parked (needs $99 Apple account).
 
-**Reference code:** `owai_demo/gemma4-test/` (engine/manager/catalog — proven) · `owai_demo/owai-chat/` (mmproj multimodal pattern, theme) · `owai_demo/apex-survival/` (feature set, tactical UI design, sensor hooks, library/first-aid data — Capacitor web app, port patterns not code).
+**Reference code:** engine/manager/catalog (proven) · multimodal pattern and theme references · tactical UI, sensor hook, and offline library patterns.
 
 ## 9. Demo script (~3 min)
 

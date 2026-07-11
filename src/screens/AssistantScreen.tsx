@@ -1,9 +1,3 @@
-// The one assistant surface, two brains:
-//   ONLINE  → Gemini Live session (camera + voice, real-time)
-//   OFFLINE → Gemma 4 on-device mission agent (sense→decide→act→check)
-// The connectivity watcher in useLive ends cloud sessions on signal loss and
-// appends a handoff summary to the shared ledger; missions then continue on
-// the local brain — that transition is the demo's hero moment.
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -15,12 +9,12 @@ import {
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { LIVE_FRAME_INTERVAL_MS, LIVE_FRAME_QUALITY } from '../config';
 import { useAgent } from '../hooks/useAgent';
 import { useConnectivity } from '../hooks/useEnvironment';
 import { useLive } from '../hooks/useLive';
-import { LIVE_FRAME_INTERVAL_MS, LIVE_FRAME_QUALITY } from '../config';
+import { Badge, Body, Button, Card, Divider, Label, Title } from '../components/ui';
 import { ThoughtRow, TimelineRow } from '../components/Timeline';
-import { Badge, Body, Button, Card, Label } from '../components/ui';
 import { theme } from '../theme';
 
 export function AssistantScreen() {
@@ -34,8 +28,8 @@ export function AssistantScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
   const liveActive = live.state === 'live' || live.state === 'connecting';
+  const phase = agent.mission.phase.toUpperCase();
 
-  // Stream camera frames into the Live session.
   useEffect(() => {
     if (live.state !== 'live') return;
     const timer = setInterval(async () => {
@@ -83,134 +77,172 @@ export function AssistantScreen() {
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* Brain banner */}
-      <View
-        style={[
-          styles.banner,
-          { backgroundColor: online ? theme.colors.blue : theme.colors.accentDim },
-        ]}
-      >
-        <Text style={styles.bannerText}>
-          {online
-            ? liveActive
-              ? '☁ LIVE — Gemini sees & hears you'
-              : '☁ ONLINE — cloud brain available'
-            : '⛰ OFFLINE — Gemma 4 on-device brain'}
-        </Text>
-        {live.detail ? <Text style={styles.bannerDetail}>{live.detail}</Text> : null}
-      </View>
-
-      {/* Live camera view */}
-      {liveActive && permission?.granted ? (
-        <View style={styles.cameraWrap}>
-          <CameraView ref={cameraRef} style={styles.camera} facing="back" animateShutter={false} />
-          {live.speaking ? (
-            <View style={styles.speakingPill}>
-              <Text style={styles.speakingText}>WildPal is speaking — talk to interrupt</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.scrollInner}>
-        {/* Live transcript */}
-        {liveActive &&
-          live.transcript.map((line, i) => (
-            <View key={i} style={styles.transcriptRow}>
-              <Text
-                style={[
-                  styles.transcriptRole,
-                  { color: line.role === 'you' ? theme.colors.blue : theme.colors.accent },
-                ]}
-              >
-                {line.role === 'you' ? 'YOU' : 'WILDPAL'}
-              </Text>
-              <Body>{line.text}</Body>
-            </View>
-          ))}
+        <Card style={[styles.heroCard, { borderColor: online ? `${theme.colors.blue}35` : `${theme.colors.accentStrong}35` }]}>
+          <Label>Inference Engine</Label>
+          <Title style={styles.heroTitle}>{online ? 'Cloud and Camera Ready' : 'Local Mission Brain Active'}</Title>
+          <Body style={styles.heroCopy}>
+            {online
+              ? liveActive
+                ? 'Gemini Live is seeing and hearing the field feed right now.'
+                : 'Signal is present. Launch the live session or keep working locally.'
+              : 'Signal dropped or is unavailable. WildPal is continuing from the persisted ledger.'}
+          </Body>
+          <View style={styles.badgeRow}>
+            <Badge text={online ? (liveActive ? 'LIVE SESSION' : 'ONLINE') : 'OFFLINE'} color={online ? theme.colors.blue : theme.colors.accentStrong} />
+            <Badge text={`PHASE ${phase}`} color={theme.colors.accent} />
+            <Badge
+              text={
+                agent.readiness === 'ready'
+                  ? 'MODEL READY'
+                  : agent.readiness === 'loading'
+                    ? `LOADING ${Math.round(agent.loadProgress * 100)}%`
+                    : 'MODEL MISSING'
+              }
+              color={
+                agent.readiness === 'ready'
+                  ? theme.colors.accentStrong
+                  : agent.readiness === 'loading'
+                    ? theme.colors.amber
+                    : theme.colors.red
+              }
+            />
+          </View>
+          {live.detail ? <Text style={styles.detailText}>{live.detail}</Text> : null}
+        </Card>
 
-        {/* Resume banner */}
-        {!liveActive && agent.mission.phase !== 'idle' && agent.mission.mission && (
-          <Card style={{ borderColor: theme.colors.accentDim }}>
-            <Label>Mission</Label>
-            <Body>{agent.mission.mission}</Body>
-            <View style={styles.rowGap}>
-              <Badge text={agent.mission.phase.toUpperCase()} color={theme.colors.accent} />
-              <Badge text={`step ${agent.mission.iteration}`} color={theme.colors.textDim} />
+        {liveActive ? (
+          <Card style={styles.cameraCard}>
+            <Label>Live Visual Feed</Label>
+            {permission?.granted ? (
+              <View style={styles.cameraWrap}>
+                <CameraView ref={cameraRef} style={styles.camera} facing="back" animateShutter={false} />
+                <View style={styles.cameraOverlay}>
+                  <Text style={styles.cameraOverlayText}>
+                    {live.speaking ? 'WildPal speaking - interrupt anytime' : 'Camera streaming'}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.cameraPlaceholder}>
+                <Text style={styles.cameraPlaceholderTitle}>Camera permission required</Text>
+                <Text style={styles.cameraPlaceholderBody}>
+                  Allow camera access to send live field frames into Gemini Live.
+                </Text>
+              </View>
+            )}
+          </Card>
+        ) : null}
+
+        <Card>
+          <Label>{liveActive ? 'Live Transcript' : 'Mission Ledger'}</Label>
+          <Title style={styles.sectionTitle}>{liveActive ? 'Voice exchange' : 'Sense -> Decide -> Act'}</Title>
+          <Divider />
+          {liveActive ? (
+            live.transcript.length > 0 ? (
+              live.transcript.map((line, i) => (
+                <View key={i} style={[styles.chatRow, line.role === 'you' ? styles.chatUser : styles.chatAssistant]}>
+                  <Text style={[styles.chatRole, { color: line.role === 'you' ? theme.colors.textMute : theme.colors.accent }]}>
+                    {line.role === 'you' ? 'OPERATOR' : 'WILDPAL'}
+                  </Text>
+                  <Text style={[styles.chatText, line.role === 'you' ? styles.chatTextUser : null]}>
+                    {line.text}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Body style={styles.emptyText}>Open the live session to start the cloud transcript.</Body>
+            )
+          ) : (
+            <>
+              {agent.mission.mission ? (
+                <View style={styles.missionHeader}>
+                  <Text style={styles.missionTitle}>{agent.mission.mission}</Text>
+                  <Text style={styles.missionMeta}>Iteration {agent.mission.iteration}</Text>
+                </View>
+              ) : null}
+              {agent.mission.events.length > 0 ? (
+                agent.mission.events.map((event, i) => <TimelineRow key={i} event={event} />)
+              ) : (
+                <Body style={styles.emptyText}>No active mission yet. Start one below.</Body>
+              )}
+              {agent.mission.phase === 'deciding' ? <ThoughtRow text={agent.liveThought} /> : null}
+            </>
+          )}
+        </Card>
+
+        {!liveActive && agent.mission.phase !== 'idle' && (
+          <Card>
+            <Label>Mission Control</Label>
+            <View style={styles.badgeRow}>
+              <Badge text={`STATE ${phase}`} color={theme.colors.accentStrong} />
+              <Badge text={`EVENTS ${agent.mission.events.length}`} color={theme.colors.textDim} />
             </View>
             {!agent.busy &&
-              (agent.mission.phase === 'sensing' ||
-                agent.mission.phase === 'deciding' ||
-                agent.mission.phase === 'acting') && (
-                <Button title="RESUME MISSION" onPress={() => void agent.resume()} />
-              )}
+            (agent.mission.phase === 'sensing' ||
+              agent.mission.phase === 'deciding' ||
+              agent.mission.phase === 'acting') ? (
+              <View style={styles.inlineActions}>
+                <Button title="RESUME" onPress={() => void agent.resume()} style={styles.flex1} />
+                <Button title="ABORT" kind="ghost" onPress={() => void agent.abort()} style={styles.flex1} />
+              </View>
+            ) : null}
           </Card>
         )}
 
-        {/* Mission timeline */}
-        {!liveActive && agent.mission.events.map((event, i) => <TimelineRow key={i} event={event} />)}
-        {!liveActive && agent.mission.phase === 'deciding' && <ThoughtRow text={agent.liveThought} />}
-
-        {/* Approval gate */}
-        {agent.pendingApprovalTool && (
-          <Card style={{ borderColor: theme.colors.amber }}>
-            <Label style={{ color: theme.colors.amber }}>Approval required</Label>
-            <Body>The agent wants to run: {agent.pendingApprovalTool}</Body>
-            <View style={styles.rowGap}>
+        {agent.pendingApprovalTool ? (
+          <Card style={{ borderColor: `${theme.colors.amber}55` }}>
+            <Label style={{ color: theme.colors.amber }}>Approval Required</Label>
+            <Title style={styles.sectionTitle}>Human confirmation gate</Title>
+            <Body>The agent wants to run `{agent.pendingApprovalTool}` before it continues.</Body>
+            <View style={styles.inlineActions}>
               <Button title="APPROVE" onPress={() => agent.approve(true)} style={styles.flex1} />
-              <Button
-                title="DENY"
-                kind="ghost"
-                onPress={() => agent.approve(false)}
-                style={styles.flex1}
-              />
+              <Button title="DENY" kind="ghost" onPress={() => agent.approve(false)} style={styles.flex1} />
             </View>
           </Card>
-        )}
+        ) : null}
 
-        {/* Agent question */}
-        {agent.pendingQuestion && (
-          <Card style={{ borderColor: theme.colors.blue }}>
+        {agent.pendingQuestion ? (
+          <Card style={{ borderColor: `${theme.colors.blue}55` }}>
             <Label style={{ color: theme.colors.blue }}>WildPal asks</Label>
             <Body>{agent.pendingQuestion}</Body>
             <TextInput
               style={styles.input}
               value={replyText}
               onChangeText={setReplyText}
-              placeholder="Your answer…"
-              placeholderTextColor={theme.colors.textDim}
+              placeholder="Your answer"
+              placeholderTextColor={theme.colors.textMute}
               onSubmitEditing={sendReply}
             />
-            <Button title="REPLY" onPress={sendReply} />
+            <Button title="SEND REPLY" onPress={sendReply} />
           </Card>
-        )}
+        ) : null}
       </ScrollView>
 
-      {/* Bottom controls */}
       <View style={styles.controls}>
-        {online && !liveActive && (
-          <Button title="● GO LIVE (camera + voice)" onPress={() => void startLive()} />
-        )}
-        {liveActive && <Button title="■ END LIVE" kind="danger" onPress={live.stop} />}
-        {!liveActive && (
-          <View style={styles.missionRow}>
+        {online && !liveActive ? (
+          <Button title="GO LIVE" onPress={() => void startLive()} />
+        ) : null}
+        {liveActive ? <Button title="END LIVE" kind="danger" onPress={live.stop} /> : null}
+        {!liveActive ? (
+          <View style={styles.missionComposer}>
             <TextInput
-              style={[styles.input, styles.flex1, { marginBottom: 0 }]}
+              style={[styles.input, styles.composerInput]}
               value={missionText}
               onChangeText={setMissionText}
-              placeholder='Mission… e.g. "storm is coming, get me ready"'
-              placeholderTextColor={theme.colors.textDim}
+              placeholder="Mission input: storm coming, get me ready"
+              placeholderTextColor={theme.colors.textMute}
               onSubmitEditing={() => void startMission()}
               editable={!agent.busy}
             />
             <Button
-              title="RUN"
+              title={agent.busy ? 'WORKING' : 'RUN'}
               onPress={() => void startMission()}
               busy={agent.busy}
               disabled={!missionText.trim()}
             />
           </View>
-        )}
+        ) : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -218,46 +250,157 @@ export function AssistantScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bg },
-  banner: {
-    paddingVertical: theme.spacing(1.5),
-    paddingHorizontal: theme.spacing(3),
-  },
-  bannerText: { color: theme.colors.bg, fontWeight: '700', fontSize: theme.font.size.sm },
-  bannerDetail: { color: theme.colors.bg, fontSize: theme.font.size.xs, opacity: 0.85 },
-  cameraWrap: { height: 220 },
-  camera: { flex: 1 },
-  speakingPill: {
-    position: 'absolute',
-    bottom: theme.spacing(2),
-    alignSelf: 'center',
-    backgroundColor: '#000a',
-    borderRadius: 999,
-    paddingHorizontal: theme.spacing(3),
-    paddingVertical: theme.spacing(1),
-  },
-  speakingText: { color: theme.colors.accent, fontSize: theme.font.size.xs },
   scroll: { flex: 1 },
-  scrollInner: { padding: theme.spacing(3) },
-  transcriptRow: { marginBottom: theme.spacing(2) },
-  transcriptRole: { fontFamily: theme.font.mono, fontSize: 10, letterSpacing: 1 },
-  controls: {
-    padding: theme.spacing(3),
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    gap: theme.spacing(2),
+  scrollInner: { padding: theme.spacing(4), paddingBottom: theme.spacing(6) },
+  heroCard: {
+    backgroundColor: theme.colors.surface,
   },
-  missionRow: { flexDirection: 'row', gap: theme.spacing(2), alignItems: 'center' },
-  rowGap: { flexDirection: 'row', gap: theme.spacing(2), marginTop: theme.spacing(2) },
-  flex1: { flex: 1 },
-  input: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderColor: theme.colors.border,
+  heroTitle: {
+    fontSize: theme.font.size.xl,
+    marginBottom: theme.spacing(1.5),
+  },
+  heroCopy: {
+    color: theme.colors.textDim,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing(2),
+    marginTop: theme.spacing(3),
+  },
+  detailText: {
+    color: theme.colors.textMute,
+    fontSize: 12,
+    marginTop: theme.spacing(3),
+  },
+  cameraCard: {
+    backgroundColor: theme.colors.surface,
+  },
+  cameraWrap: {
+    height: 240,
+    borderRadius: theme.radius.lg,
+    overflow: 'hidden',
+    marginTop: theme.spacing(1),
     borderWidth: 1,
-    borderRadius: theme.radius.sm,
-    color: theme.colors.text,
+    borderColor: theme.colors.borderSoft,
+  },
+  camera: { flex: 1 },
+  cameraOverlay: {
+    position: 'absolute',
+    left: theme.spacing(3),
+    right: theme.spacing(3),
+    bottom: theme.spacing(3),
+    backgroundColor: 'rgba(14, 14, 14, 0.78)',
+    borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(3),
     paddingVertical: theme.spacing(2),
-    marginVertical: theme.spacing(2),
+  },
+  cameraOverlayText: {
+    color: theme.colors.accent,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  cameraPlaceholder: {
+    marginTop: theme.spacing(1),
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSoft,
+    backgroundColor: theme.colors.surface,
+    padding: theme.spacing(5),
+    minHeight: 180,
+    justifyContent: 'center',
+  },
+  cameraPlaceholderTitle: {
+    color: theme.colors.text,
+    fontSize: theme.font.size.lg,
+    fontWeight: '800',
+  },
+  cameraPlaceholderBody: {
+    color: theme.colors.textDim,
+    marginTop: theme.spacing(2),
+    lineHeight: 20,
+  },
+  sectionTitle: {
+    fontSize: theme.font.size.lg,
+  },
+  missionHeader: {
+    marginBottom: theme.spacing(3),
+  },
+  missionTitle: {
+    color: theme.colors.text,
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  missionMeta: {
+    color: theme.colors.textMute,
+    fontFamily: theme.font.mono,
+    fontSize: 11,
+  },
+  chatRow: {
+    marginBottom: theme.spacing(2.5),
+    padding: theme.spacing(3),
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+  },
+  chatUser: {
+    backgroundColor: theme.colors.accent,
+    borderColor: `${theme.colors.accent}55`,
+  },
+  chatAssistant: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.borderSoft,
+  },
+  chatRole: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginBottom: 6,
+  },
+  chatText: {
+    color: theme.colors.text,
+    lineHeight: 20,
     fontSize: theme.font.size.sm,
+  },
+  chatTextUser: {
+    color: theme.colors.bgAlt,
+    fontWeight: '600',
+  },
+  emptyText: {
+    color: theme.colors.textDim,
+  },
+  inlineActions: {
+    flexDirection: 'row',
+    gap: theme.spacing(2),
+    marginTop: theme.spacing(3),
+  },
+  flex1: { flex: 1 },
+  controls: {
+    paddingHorizontal: theme.spacing(4),
+    paddingTop: theme.spacing(3),
+    paddingBottom: theme.spacing(4),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderSoft,
+    backgroundColor: theme.colors.bg,
+    gap: theme.spacing(2),
+  },
+  missionComposer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(2),
+  },
+  input: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.borderSoft,
+    borderWidth: 1,
+    borderRadius: theme.radius.md,
+    color: theme.colors.text,
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(3),
+    fontSize: theme.font.size.sm,
+  },
+  composerInput: {
+    flex: 1,
   },
 });

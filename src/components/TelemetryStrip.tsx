@@ -1,4 +1,4 @@
-// Always-visible sensor strip (apex-survival's telemetry bar, RN edition).
+// Always-visible sensor strip for the tactical shell.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { EnvironmentSnapshot } from '../agent/types';
@@ -8,7 +8,7 @@ function Item(props: { label: string; value: string; alert?: boolean }) {
   return (
     <View style={styles.item}>
       <Text style={styles.itemLabel}>{props.label}</Text>
-      <Text style={[styles.itemValue, props.alert && { color: theme.colors.amber }]}>
+      <Text style={[styles.itemValue, props.alert && { color: theme.colors.red }]}>
         {props.value}
       </Text>
     </View>
@@ -35,11 +35,7 @@ export function TelemetryStrip(props: { env: EnvironmentSnapshot | null }) {
       <Item label="hPa" value={pressure} alert={env?.pressureTrend === 'falling'} />
       <Item label="BAT" value={battery} alert={(env?.batteryPct ?? 100) < 20} />
       <Item label="SUN" value={daylight} />
-      <Item
-        label="NET"
-        value={env?.online ? 'ON' : 'OFF'}
-        alert={false}
-      />
+      <Item label="NET" value={env?.online ? 'LIVE' : 'LOCAL'} alert={false} />
     </View>
   );
 }
@@ -61,21 +57,27 @@ const styles = StyleSheet.create({
   strip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: theme.colors.surfaceAlt,
+    backgroundColor: theme.colors.bg,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: theme.colors.borderSoft,
     paddingHorizontal: theme.spacing(3),
-    paddingVertical: theme.spacing(1.5),
+    paddingVertical: theme.spacing(2),
   },
-  item: { alignItems: 'center' },
+  item: {
+    alignItems: 'center',
+    paddingHorizontal: 2,
+  },
   itemLabel: {
-    color: theme.colors.textDim,
+    color: theme.colors.textMute,
     fontSize: 9,
-    letterSpacing: 1,
+    fontWeight: '800',
+    letterSpacing: 1.3,
   },
   itemValue: {
     color: theme.colors.text,
     fontFamily: theme.font.mono,
     fontSize: theme.font.size.xs,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
   },
 });

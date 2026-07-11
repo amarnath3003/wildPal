@@ -1,13 +1,10 @@
-// Map + navigation. Google Maps renders cached tiles offline best-effort; the
-// compass bearing card below it is the guaranteed-offline navigator — when
-// tiles are blank in airplane mode, the bearing card carries the demo.
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
-import { useAppState, appStore } from '../state/appStore';
 import { useEnvironment } from '../hooks/useEnvironment';
+import { appStore, useAppState } from '../state/appStore';
 import { bearingDeg, compassPoint, distanceM, formatDistance } from '../utils/geo';
-import { Body, Card, Label } from '../components/ui';
+import { Badge, Body, Card, Label, Title } from '../components/ui';
 import { theme } from '../theme';
 
 export function MapScreen() {
@@ -19,9 +16,15 @@ export function MapScreen() {
   const distance = here && target ? distanceM(here.lat, here.lon, target.lat, target.lon) : null;
   const bearing = here && target ? bearingDeg(here.lat, here.lon, target.lat, target.lon) : null;
   const heading = env?.headingDeg ?? null;
-  // Relative turn: which way to rotate from current heading to face target.
   const relative =
     bearing != null && heading != null ? ((bearing - heading + 540) % 360) - 180 : null;
+
+  const navHint =
+    relative == null
+      ? 'Awaiting compass heading.'
+      : Math.abs(relative) <= 20
+        ? 'Target is dead ahead. Hold course.'
+        : `Turn ${Math.abs(Math.round(relative))} deg ${relative > 0 ? 'right' : 'left'}.`;
 
   return (
     <View style={styles.root}>
@@ -41,11 +44,11 @@ export function MapScreen() {
             key={wp.id}
             coordinate={{ latitude: wp.lat, longitude: wp.lon }}
             title={wp.name}
-            pinColor={wp.id === app.navigationTargetId ? 'green' : 'orange'}
+            pinColor={wp.id === app.navigationTargetId ? theme.colors.accentStrong : theme.colors.red}
             onCalloutPress={() => appStore.setNavigationTarget(wp.id)}
           />
         ))}
-        {here && target && (
+        {here && target ? (
           <Polyline
             coordinates={[
               { latitude: here.lat, longitude: here.lon },
@@ -55,43 +58,68 @@ export function MapScreen() {
             strokeWidth={3}
             lineDashPattern={[10, 6]}
           />
-        )}
+        ) : null}
       </MapView>
 
-      {/* Guaranteed-offline bearing card */}
-      <Card style={styles.bearingCard}>
+      <View style={styles.topOverlay}>
+        <Badge text={env?.online ? 'MAP CACHE ONLINE' : 'OFFLINE NAV'} color={env?.online ? theme.colors.blue : theme.colors.accentStrong} />
+        {target ? <Badge text={`TARGET ${target.name.toUpperCase()}`} color={theme.colors.accent} /> : null}
+      </View>
+
+      <Card style={styles.bottomCard}>
+        <Label>Bearing Navigator</Label>
+        <Title style={styles.title}>{target ? target.name : 'No active waypoint'}</Title>
         {target ? (
           <>
-            <Label>→ {target.name}</Label>
             <View style={styles.bearingRow}>
               <Text style={styles.bearingArrow}>
-                {relative == null ? '◦' : relative > 20 ? '↷' : relative < -20 ? '↶' : '↑'}
+                {relative == null ? 'o' : relative > 20 ? '>>' : relative < -20 ? '<<' : '^'}
               </Text>
-              <View>
-                <Body>
-                  {distance != null ? formatDistance(distance) : '…'}
-                  {bearing != null
-                    ? ` · bearing ${Math.round(bearing)}° ${compassPoint(bearing)}`
-                    : ''}
-                </Body>
-                <Body style={{ color: theme.colors.textDim }}>
-                  {relative == null
-                    ? 'waiting for compass…'
-                    : Math.abs(relative) <= 20
-                      ? 'dead ahead — keep going'
-                      : `turn ${Math.abs(Math.round(relative))}° ${relative > 0 ? 'right' : 'left'}`}
-                </Body>
+              <View style={styles.flex1}>
+                <Text style={styles.distanceText}>
+                  {distance != null ? formatDistance(distance) : '---'}
+                </Text>
+                <Text style={styles.metaText}>
+                  {bearing != null ? `Bearing ${Math.round(bearing)} deg ${compassPoint(bearing)}` : 'Bearing pending'}
+                </Text>
               </View>
             </View>
+            <Body style={styles.navHint}>{navHint}</Body>
           </>
         ) : (
-          <>
-            <Label>Bearing navigator</Label>
-            <Body style={{ color: theme.colors.textDim }}>
-              No target. Tap a waypoint callout, or ask WildPal to “navigate to …”.
-            </Body>
-          </>
+          <Body style={styles.navHint}>
+            No waypoint selected yet. Tap a waypoint callout or ask WildPal to set navigation.
+          </Body>
         )}
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.waypointRow}>
+          {app.waypoints.length > 0 ? (
+            app.waypoints.map(wp => {
+              const active = wp.id === app.navigationTargetId;
+              return (
+                <View
+                  key={wp.id}
+                  style={[
+                    styles.waypointCard,
+                    { borderColor: active ? `${theme.colors.accent}55` : theme.colors.borderSoft },
+                  ]}
+                >
+                  <Text style={[styles.waypointName, active ? { color: theme.colors.accent } : null]}>
+                    {wp.name}
+                  </Text>
+                  <Text style={styles.waypointMeta}>
+                    {wp.lat.toFixed(3)}, {wp.lon.toFixed(3)}
+                  </Text>
+                </View>
+              );
+            })
+          ) : (
+            <View style={styles.waypointCard}>
+              <Text style={styles.waypointName}>No waypoints saved</Text>
+              <Text style={styles.waypointMeta}>Agent-created markers will appear here.</Text>
+            </View>
+          )}
+        </ScrollView>
       </Card>
     </View>
   );
@@ -100,13 +128,80 @@ export function MapScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bg },
   map: { flex: 1 },
-  bearingCard: {
+  topOverlay: {
     position: 'absolute',
-    left: theme.spacing(3),
-    right: theme.spacing(3),
-    bottom: theme.spacing(3),
-    marginBottom: 0,
+    top: theme.spacing(4),
+    left: theme.spacing(4),
+    right: theme.spacing(4),
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing(2),
   },
-  bearingRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(3) },
-  bearingArrow: { color: theme.colors.accent, fontSize: 40, width: 48, textAlign: 'center' },
+  bottomCard: {
+    position: 'absolute',
+    left: theme.spacing(4),
+    right: theme.spacing(4),
+    bottom: theme.spacing(4),
+    marginBottom: 0,
+    backgroundColor: 'rgba(19, 19, 19, 0.95)',
+  },
+  title: {
+    fontSize: theme.font.size.xl,
+    marginBottom: theme.spacing(3),
+  },
+  bearingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(3),
+  },
+  bearingArrow: {
+    color: theme.colors.accent,
+    fontSize: 34,
+    fontWeight: '900',
+    width: 50,
+    textAlign: 'center',
+  },
+  distanceText: {
+    color: theme.colors.text,
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  metaText: {
+    color: theme.colors.textMute,
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 3,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  navHint: {
+    color: theme.colors.textDim,
+    marginTop: theme.spacing(3),
+  },
+  waypointRow: {
+    gap: theme.spacing(2),
+    marginTop: theme.spacing(3),
+    paddingRight: theme.spacing(2),
+  },
+  waypointCard: {
+    minWidth: 152,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSoft,
+    padding: theme.spacing(3),
+  },
+  waypointName: {
+    color: theme.colors.text,
+    fontWeight: '800',
+    fontSize: theme.font.size.sm,
+  },
+  waypointMeta: {
+    color: theme.colors.textMute,
+    fontFamily: theme.font.mono,
+    fontSize: 11,
+    marginTop: theme.spacing(1),
+  },
+  flex1: { flex: 1 },
 });

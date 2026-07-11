@@ -8,7 +8,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0b0f0c",
     "android": {
-      "package": "com.owai.wildpal",
+      "package": "com.wildpal.app",
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
@@ -23,7 +23,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.owai.wildpal",
+      "bundleIdentifier": "com.wildpal.app",
       "entitlements": {
         "com.apple.developer.kernel.increased-memory-limit": true
       },

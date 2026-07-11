@@ -1,6 +1,5 @@
 // Pre-built checklist templates the agent can draw from (read_checklist shows
 // them; add_checklist_items builds mission-specific ones on top).
-// SEED SET — instructions.md Phase 2 expands from apex-survival content.
 
 export const CHECKLIST_TEMPLATES: Record<string, string[]> = {
   'storm-prep': [

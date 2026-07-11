@@ -1,20 +1,51 @@
-# WildPal — Apex Survival README
+# WildPal
 
-WildPal is the Apex Survival build: an offline-first wilderness companion for Android that combines live multimodal AI, local agent fallback, tactical maps, live sensors, and emergency tooling on one surface.
+<p align="center">
+    <strong>The wilderness companion that stays useful when the signal dies.</strong><br />
+    Gemini Live online. Gemma 4 offline. One mission ledger. One survival surface.
+</p>
 
-It is designed to prove two things at once:
+<p align="center">
+    <img src="https://img.shields.io/badge/React-19-blue.svg" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6.svg" alt="TypeScript 6.0" />
+    <img src="https://img.shields.io/badge/Vite-8.0-646CFF.svg" alt="Vite 8.0" />
+    <img src="https://img.shields.io/badge/Tailwind-3.4-38B2AC.svg" alt="Tailwind 3.4" />
+</p>
+
+WildPal is the Apex Survival build: an offline-first wilderness companion for Android that blends live multimodal AI, local fallback, tactical maps, live sensors, and emergency tooling into one field-ready app.
+
+## Why It Exists
+
+WildPal is built to prove two things at once:
 
 - **Gemini Live online** for real-time hands-free camera + voice guidance.
 - **Gemma 4 offline** for context-aware, local-first survival chat when the network disappears.
 
-The app has one surface and two brains. Signal state decides which brain leads, and the mission state stays in a shared ledger so the handoff is seamless.
+The app has one surface and two brains. Signal state decides which brain leads, and the mission state stays in a shared ledger so the handoff feels seamless instead of brittle.
 
-Built for these hackathon goals:
+### Hackathon goals
 
 1. **Problem Statement 1 — Real-Time Multimodal Interaction** using Gemini Live API (`gemini-3.1-flash-live-preview`).
 2. **Special Prize — Best Use of Gemma 4** using an on-device, local-first agent.
 
-## What Apex Survival Does
+## At a Glance
+
+<table>
+    <tr>
+        <td><strong>Live mode</strong><br />Gemini Live handles hands-free camera + voice guidance.</td>
+        <td><strong>Offline mode</strong><br />Gemma 4 keeps reasoning from local context and the mission ledger.</td>
+    </tr>
+    <tr>
+        <td><strong>Maps</strong><br />Tactical maps, waypoint tools, route context, and navigation support.</td>
+        <td><strong>Sensors</strong><br />GPS, heading, altitude, pressure trend, battery, network, daylight.</td>
+    </tr>
+    <tr>
+        <td><strong>Emergency</strong><br />SOS helpers, contacts, signaling tools, and quick checklists.</td>
+        <td><strong>Continuity</strong><br />Shared mission ledger for resume-after-disconnect behavior.</td>
+    </tr>
+</table>
+
+## What It Does
 
 - Shows live sensor state at all times: GPS, heading, altitude, pressure trend, battery, network, and daylight remaining.
 - Switches automatically between the online Gemini Live session and the offline Gemma 4 mission agent.
@@ -31,23 +62,7 @@ Built for these hackathon goals:
 - **Emergency**: SOS helpers, contacts, and signaling tools.
 - **Extras**: survival references and utility views.
 
-## Architecture
-
-```text
-                    ┌──────────── connectivity watcher ────────────┐
-                    ▼                                              ▼
-            ONLINE: Gemini Live                        OFFLINE: Gemma 4 E2B (llama.rn)
-      WS: audio 16k PCM up / 24k PCM down          MISSION → SENSE → DECIDE → VALIDATE
-      camera JPEG frames ~1fps                        → ACT → CHECK → (REPLAN | finish)
-      sensor context via session update                bad JSON → repair ≤2 → defer
-                    │                                  guarded tool → APPROVAL GATE
-                    └────────► shared mission ledger ◄─────────────┘
-                        (AsyncStorage, append-only, survives kill → RESUME)
-```
-
-The shared ledger is the handoff. Live session events and Gemma agent transitions append to the same persisted timeline, so signal loss or app restarts do not break the mission.
-
-## Feature Areas
+## Feature Highlights
 
 ### Live AI
 
@@ -78,6 +93,22 @@ The shared ledger is the handoff. Live session events and Gemma agent transition
 - SOS-style actions and emergency contacts.
 - Checklists and quick survival references.
 - Designed for fast access under stress.
+
+## Architecture
+
+```text
+                    ┌──────────── connectivity watcher ────────────┐
+                    ▼                                              ▼
+            ONLINE: Gemini Live                        OFFLINE: Gemma 4 E2B (llama.rn)
+      WS: audio 16k PCM up / 24k PCM down          MISSION → SENSE → DECIDE → VALIDATE
+      camera JPEG frames ~1fps                        → ACT → CHECK → (REPLAN | finish)
+      sensor context via session update                bad JSON → repair ≤2 → defer
+                    │                                  guarded tool → APPROVAL GATE
+                    └────────► shared mission ledger ◄─────────────┘
+                        (AsyncStorage, append-only, survives kill → RESUME)
+```
+
+The shared ledger is the handoff. Live session events and Gemma agent transitions append to the same persisted timeline, so signal loss or app restarts do not break the mission.
 
 ## Track Mapping
 
@@ -141,10 +172,10 @@ The APK ends up at `android/app/build/outputs/apk/release/`.
 
 If you need a dry run without the model, the app includes a demo mode for rehearsing the UI flow.
 
-## What Is Intentionally Cut
-
-Turn-by-turn routing, custom tile caching, chat history UI, iOS, encryption, weather APIs, and offline audio input are out of scope for this build.
-
 ## Measured Ground Truth
 
 Gemma 4 E2B QAT UD-Q2_K_XL (2.19 GB) runs via llama.rn on a OnePlus 5T (SD835, 6 GB RAM) at about 4.7 tok/s. Release APK builds locally, and the offline download → validate → load → generate path works end to end.
+
+## What Is Intentionally Cut
+
+Turn-by-turn routing, custom tile caching, chat history UI, iOS, encryption, weather APIs, and offline audio input are out of scope for this build.

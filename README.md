@@ -12,6 +12,13 @@
     <img src="https://img.shields.io/badge/Tailwind-3.4-38B2AC.svg" alt="Tailwind 3.4" />
 </p>
 
+<p align="center">
+    <img src="https://img.shields.io/badge/Mode-Online_/_Offline-5dd97c" alt="Mode Online / Offline" />
+    <img src="https://img.shields.io/badge/Maps-Leaflet-5da9e3" alt="Maps Leaflet" />
+    <img src="https://img.shields.io/badge/Sensors-GPS_+_Compass_+_Battery-e8b04b" alt="Sensors" />
+    <img src="https://img.shields.io/badge/Emergency-SOS-e35d5d" alt="Emergency" />
+</p>
+
 WildPal is the Apex Survival build: an offline-first wilderness companion for Android that blends live multimodal AI, local fallback, tactical maps, live sensors, and emergency tooling into one field-ready app.
 
 ## Why It Exists
@@ -44,6 +51,29 @@ The app has one surface and two brains. Signal state decides which brain leads, 
         <td><strong>Continuity</strong><br />Shared mission ledger for resume-after-disconnect behavior.</td>
     </tr>
 </table>
+
+## Visual Snapshot
+
+<table>
+    <tr>
+        <td width="33%">
+            <strong>LIVE</strong><br />
+            Gemini Live handles the camera, voice, and fast survival questions.
+        </td>
+        <td width="33%">
+            <strong>OFFLINE</strong><br />
+            Gemma 4 takes over with local reasoning, context, and continuity.
+        </td>
+        <td width="33%">
+            <strong>RESUME</strong><br />
+            The shared mission ledger keeps the story intact across disconnects.
+        </td>
+    </tr>
+</table>
+
+<blockquote>
+    <p><strong>One surface.</strong> <strong>Two brains.</strong> <strong>One ledger.</strong></p>
+</blockquote>
 
 ## What It Does
 
@@ -94,6 +124,25 @@ The app has one surface and two brains. Signal state decides which brain leads, 
 - Checklists and quick survival references.
 - Designed for fast access under stress.
 
+## UI Rhythm
+
+<table>
+    <tr>
+        <td>
+            <strong>Top</strong><br />
+            mission state, connectivity, battery, daylight
+        </td>
+        <td>
+            <strong>Middle</strong><br />
+            live AI, maps, sensors, and survival context
+        </td>
+        <td>
+            <strong>Bottom</strong><br />
+            emergency tools, approvals, and resume actions
+        </td>
+    </tr>
+</table>
+
 ## Architecture
 
 ```text
@@ -121,6 +170,17 @@ The shared ledger is the handoff. Live session events and Gemma agent transition
 | Gemma: local state | Append-only ledger persisted every transition, including kill-and-resume |
 | Gemma: human deferral | Approval gates on SOS and emergency SMS requests |
 | Gemma: best use of E2B/E4B | RAM-tier model selection and on-device JSON function calling |
+
+## Visual Demo Flow
+
+<table>
+    <tr>
+        <td width="25%"><strong>1</strong><br />Go live with camera + voice.</td>
+        <td width="25%"><strong>2</strong><br />Cut signal and show the handoff.</td>
+        <td width="25%"><strong>3</strong><br />Let Gemma continue from the ledger.</td>
+        <td width="25%"><strong>4</strong><br />Deny SOS approval and show recovery.</td>
+    </tr>
+</table>
 
 ## Setup
 
@@ -171,6 +231,25 @@ The APK ends up at `android/app/build/outputs/apk/release/`.
 5. Kill the app mid-mission and relaunch it to demonstrate resume-from-ledger.
 
 If you need a dry run without the model, the app includes a demo mode for rehearsing the UI flow.
+
+## Clean Cuts
+
+<table>
+    <tr>
+        <td>
+            <strong>Not built</strong><br />
+            turn-by-turn routing, custom tile caching, iOS
+        </td>
+        <td>
+            <strong>Not built</strong><br />
+            chat history UI, encryption, offline audio input
+        </td>
+        <td>
+            <strong>Not built</strong><br />
+            weather APIs, anything that weakens the core story
+        </td>
+    </tr>
+</table>
 
 ## Measured Ground Truth
 

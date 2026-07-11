@@ -1,24 +1,35 @@
-# WildPal — Hackathon README
+# WildPal — Apex Survival README
 
-WildPal is an offline-first wilderness companion for Android. It is built to prove two things at once: real-time multimodal interaction when signal is available, and a local-first Gemma 4 agent that keeps working when the network disappears.
+WildPal is the Apex Survival build: an offline-first wilderness companion for Android that combines live multimodal AI, local agent fallback, tactical maps, live sensors, and emergency tooling on one surface.
 
-The product has one surface and two brains:
+It is designed to prove two things at once:
 
-- **Gemini Live online** for hands-free camera + voice interaction.
-- **Gemma 4 offline** for sensing, planning, tool use, approvals, and resume-from-ledger behavior.
+- **Gemini Live online** for real-time hands-free camera + voice guidance.
+- **Gemma 4 offline** for context-aware, local-first survival chat when the network disappears.
+
+The app has one surface and two brains. Signal state decides which brain leads, and the mission state stays in a shared ledger so the handoff is seamless.
 
 Built for these hackathon goals:
 
 1. **Problem Statement 1 — Real-Time Multimodal Interaction** using Gemini Live API (`gemini-3.1-flash-live-preview`).
 2. **Special Prize — Best Use of Gemma 4** using an on-device, local-first agent.
 
-## What WildPal Does
+## What Apex Survival Does
 
 - Shows live sensor state at all times: GPS, heading, altitude, pressure trend, battery, network, and daylight remaining.
-- Switches between an online Gemini Live session and an offline Gemma 4 mission agent automatically.
-- Keeps a shared mission ledger so the offline agent can resume from the exact state the live session left behind.
+- Switches automatically between the online Gemini Live session and the offline Gemma 4 mission agent.
+- Keeps a shared mission ledger so offline mode can resume from the exact state the live session left behind.
 - Supports maps, waypoints, emergency actions, first-aid lookup, and survival checklists.
-- Keeps everything local on-device except the Gemini Live connection and the optional API keys.
+- Keeps everything local on-device except the Gemini Live connection and optional API keys.
+
+## Screen Overview
+
+- **Home**: tactical dashboard and quick status view.
+- **AI**: the live chat surface, including camera-assisted Gemini Live and offline Gemma fallback.
+- **Maps**: tactical map, waypoint tools, and route context.
+- **Sensors**: compass, weather, altitude, and device telemetry.
+- **Emergency**: SOS helpers, contacts, and signaling tools.
+- **Extras**: survival references and utility views.
 
 ## Architecture
 
@@ -35,6 +46,38 @@ Built for these hackathon goals:
 ```
 
 The shared ledger is the handoff. Live session events and Gemma agent transitions append to the same persisted timeline, so signal loss or app restarts do not break the mission.
+
+## Feature Areas
+
+### Live AI
+
+- Gemini Live for interactive voice and camera-assisted survival help.
+- Context-aware prompts that include the current environment state.
+- Best for fast questions, situation awareness, and visual identification.
+
+### Offline AI
+
+- Gemma 4 local chat when the connection drops.
+- Context-aware mission state from sensors and the ledger.
+- Intended for planning, checklists, guidance, and continuity.
+
+### Maps and Navigation
+
+- Leaflet-powered tactical maps.
+- Waypoint management and route context.
+- Useful when the user needs to mark locations or navigate under pressure.
+
+### Sensors and Environment
+
+- GPS, altitude, heading, pressure trend, battery, and network state.
+- Daylight remaining to help with planning.
+- Sensor status is visible throughout the app.
+
+### Emergency
+
+- SOS-style actions and emergency contacts.
+- Checklists and quick survival references.
+- Designed for fast access under stress.
 
 ## Track Mapping
 
@@ -79,6 +122,15 @@ cd android; .\gradlew assembleRelease
 
 The APK ends up at `android/app/build/outputs/apk/release/`.
 
+## Tech Stack
+
+- React 19, TypeScript, and Vite.
+- Capacitor for Android delivery.
+- `@google/genai` for Gemini integration.
+- `llama.rn` for local Gemma 4 inference.
+- Leaflet and React Leaflet for map surfaces.
+- Dexie and local storage for persisted app state.
+
 ## Demo Script
 
 1. Start online in Assistant, point the camera at a plant or mushroom, and ask what it is. Interrupt the answer mid-sentence to show barge-in.
@@ -89,10 +141,10 @@ The APK ends up at `android/app/build/outputs/apk/release/`.
 
 If you need a dry run without the model, the app includes a demo mode for rehearsing the UI flow.
 
-## Measured Ground Truth
-
-Gemma 4 E2B QAT UD-Q2_K_XL (2.19 GB) runs via llama.rn on a OnePlus 5T (SD835, 6 GB RAM) at about 4.7 tok/s. Release APK builds locally, and the offline download → validate → load → generate path works end to end.
-
 ## What Is Intentionally Cut
 
 Turn-by-turn routing, custom tile caching, chat history UI, iOS, encryption, weather APIs, and offline audio input are out of scope for this build.
+
+## Measured Ground Truth
+
+Gemma 4 E2B QAT UD-Q2_K_XL (2.19 GB) runs via llama.rn on a OnePlus 5T (SD835, 6 GB RAM) at about 4.7 tok/s. Release APK builds locally, and the offline download → validate → load → generate path works end to end.

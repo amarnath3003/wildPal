@@ -18,6 +18,8 @@ export interface UseAgent {
   pendingQuestion: string | null;
   pendingApprovalTool: string | null;
   busy: boolean;
+  /** Set when start/resume fails before the mission loop can run (e.g. model not downloaded). */
+  error: string | null;
   start: (missionText: string) => Promise<void>;
   resume: () => Promise<void>;
   approve: (approved: boolean) => void;
@@ -32,6 +34,7 @@ export function useAgent(): UseAgent {
   const [readiness, setReadiness] = useState<ModelReadiness>(modelReadiness());
   const [loadProgress, setLoadProgress] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubLedger = ledger.subscribe(state => {
@@ -54,10 +57,13 @@ export function useAgent(): UseAgent {
   const start = useCallback(
     async (missionText: string) => {
       setBusy(true);
+      setError(null);
       try {
         await prepare();
         setLiveThought('');
         await agentRuntime.startMission(missionText);
+      } catch (err) {
+        setError((err as Error).message || 'Could not start the mission.');
       } finally {
         setBusy(false);
       }
@@ -67,9 +73,12 @@ export function useAgent(): UseAgent {
 
   const resume = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
       await prepare();
       await agentRuntime.resume();
+    } catch (err) {
+      setError((err as Error).message || 'Could not resume the mission.');
     } finally {
       setBusy(false);
     }
@@ -88,6 +97,7 @@ export function useAgent(): UseAgent {
   }, []);
 
   const clear = useCallback(() => {
+    setError(null);
     ledger.clear();
   }, []);
 
@@ -102,6 +112,7 @@ export function useAgent(): UseAgent {
     pendingApprovalTool:
       mission.phase === 'awaiting_approval' && pendingApproval ? pendingApproval.tool.name : null,
     busy,
+    error,
     start,
     resume,
     approve,

@@ -9,9 +9,10 @@ import { engine } from '../llm/engine';
 import { isModelDownloaded } from '../llm/manager';
 import { recommendedModel } from '../llm/modelSelect';
 import { environment } from '../sensors/environment';
-import { AgentRuntime } from './AgentRuntime';
+import { AgentRuntime, type RuntimeDeps } from './AgentRuntime';
 import { ledger } from './ledger';
 import { TOOLS } from './tools/registry';
+import { DEMO_REPLIES, FakeBackend } from './testing';
 import type { LLMBackend } from './types';
 
 const thoughtListeners = new Set<(fragment: string) => void>();
@@ -32,7 +33,10 @@ const gemmaBackend: LLMBackend = {
   },
 };
 
-export const agentRuntime = new AgentRuntime({
+// Held by reference: AgentRuntime keeps this exact object as `this.deps`, so
+// mutating `runtimeDeps.backend` below swaps the live agent's brain without
+// touching AgentRuntime.ts (demo mode / Phase 3c).
+const runtimeDeps: RuntimeDeps = {
   backend: gemmaBackend,
   tools: TOOLS,
   ledger,
@@ -40,19 +44,35 @@ export const agentRuntime = new AgentRuntime({
   onThought: fragment => {
     for (const listener of thoughtListeners) listener(fragment);
   },
-});
+};
+
+export const agentRuntime = new AgentRuntime(runtimeDeps);
+
+let demoMode = false;
+
+export function isDemoMode(): boolean {
+  return demoMode;
+}
+
+/** Rehearse the UI with a scripted mission — no model required. */
+export function setDemoMode(enabled: boolean): void {
+  demoMode = enabled;
+  runtimeDeps.backend = enabled ? new FakeBackend(DEMO_REPLIES) : gemmaBackend;
+}
 
 export type ModelReadiness = 'missing' | 'loading' | 'ready';
 
-/** Model must be downloaded (Home tab) before missions run. */
+/** Model must be downloaded (Home tab) before missions run. Demo mode needs none. */
 export function modelReadiness(): ModelReadiness {
+  if (demoMode) return 'ready';
   const model = recommendedModel();
   if (engine.activeModelId === model.id) return 'ready';
   return isModelDownloaded(model) ? 'loading' : 'missing';
 }
 
-/** Load the RAM-tier-recommended model into memory (idempotent). */
+/** Load the RAM-tier-recommended model into memory (idempotent, skipped in demo mode). */
 export async function ensureModelLoaded(onProgress?: (pct: number) => void): Promise<void> {
+  if (demoMode) return;
   const model = recommendedModel();
   if (!isModelDownloaded(model)) {
     throw new Error(`${model.name} ${model.quant} is not downloaded yet — get it on the Home tab.`);

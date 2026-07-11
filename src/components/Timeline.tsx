@@ -2,9 +2,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { LedgerEvent } from '../agent/types';
+import { MarkdownText } from './Markdown';
 import { theme } from '../theme';
 
-function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string } {
+function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string; note?: string } {
   switch (event.type) {
     case 'mission':
       return { tag: 'MISSION', color: theme.colors.accent, text: event.text };
@@ -17,6 +18,7 @@ function rowMeta(event: LedgerEvent): { tag: string; color: string; text: string
         tag: `ACT -> ${event.action.action}`,
         color: theme.colors.accentStrong,
         text: event.action.thought,
+        note: event.tokensPerSecond > 0 ? `${event.tokensPerSecond.toFixed(1)} tok/s` : undefined,
       };
     case 'observation':
       return {
@@ -59,8 +61,11 @@ export function TimelineRow(props: { event: LedgerEvent }) {
     <View style={styles.outer}>
       <View style={[styles.dot, { backgroundColor: meta.color }]} />
       <View style={[styles.row, { borderColor: `${meta.color}35` }]}>
-        <Text style={[styles.tag, { color: meta.color }]}>{meta.tag}</Text>
-        <Text style={styles.text}>{meta.text}</Text>
+        <View style={styles.tagRow}>
+          <Text style={[styles.tag, { color: meta.color }]}>{meta.tag}</Text>
+          {meta.note ? <Text style={styles.note}>{meta.note}</Text> : null}
+        </View>
+        <MarkdownText style={styles.text}>{meta.text}</MarkdownText>
       </View>
     </View>
   );
@@ -100,12 +105,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing(3),
     paddingVertical: theme.spacing(2.5),
   },
+  tagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(2),
+    marginBottom: 4,
+  },
   tag: {
+    flex: 1,
     fontFamily: theme.font.mono,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.1,
-    marginBottom: 4,
+  },
+  note: {
+    fontFamily: theme.font.mono,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    color: theme.colors.accent,
   },
   text: {
     color: theme.colors.text,
